@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Погодное Приложение</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+            background: linear-gradient(135deg, #74ebd5, #ACB6E5);
+            min-height: 100vh;
+        }
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;           /* Чуть меньше отступы */
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            width: 100%;             /* ✅ На всю ширину */
+            max-width: 600px;        /* ✅ Но не больше 600px */
+            box-sizing: border-box;  /* ✅ Отступы внутри ширины */
+            margin: 0 auto;          /* ✅ Центрируем */
+        }
+        input {
+            padding: 10px 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            width: 70%;
+            margin-bottom: 10px;
+        }
+        button {
+            padding: 10px 25px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #45a049;
+        }
+
+        input, button {
+            padding: 12px 15px;      /* Чуть больше для пальца */
+            font-size: 16px;         /* Читаемо на мобильном */
+            border-radius: 8px;
+            min-height: 44px;        /* ✅ Удобно нажимать */
+            box-sizing: border-box;
+        }
+
+        input {
+            width: 100%;             /* ✅ На весь экран */
+            margin-bottom: 12px;
+        }
+
+        button {
+            width: 100%;             /* ✅ Кнопка на всю ширину */
+            background: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        #result {
+            margin-top: 25px;
+            font-size: 18px;
+        }
+        .temp {
+            font-size: 48px;
+            font-weight: bold;
+            color: #333;
+        }
+        .city {
+            font-size: 24px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .error {
+            color: #f44336;
+            font-size: 18px;
+        }
+        .loading {
+            color: #2196F3;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🌤 Погодное Приложение</h1>
+        
+        <input type="text" id="cityInput" placeholder="Введите город (например: Москва)">
+        <br>
+        <button id="searchBtn">Найти погоду</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        
+        let cityInput = document.getElementById("cityInput")
+        let searchBtn = document.getElementById("searchBtn")
+        let result = document.getElementById("result")
+
+        searchBtn.addEventListener("click", async function() {
+            let city = cityInput.value.trim()
+            
+            // Показываем загрузку
+            result.innerHTML = '<p class="loading">⏳ Загрузка...</p>'
+            
+            // Вызываем функцию
+            let weather = await getWeather(city)
+            
+            // Проверяем результат
+            if (weather === null) {
+                result.innerHTML = '<p class="error">❌ Город не найден или ошибка сети</p>'
+            } else {
+                result.innerHTML = `
+                    <div class="city">${weather.city}</div>
+                    <div class="temp">🌡 ${weather.temp}°C</div>
+                    <div>${weather.condition}</div>
+                    <div>💨 Ветер: ${weather.wind} км/ч</div>
+                `
+            }
+        })
+
+        function getWeatherDescription(code) {
+            if (code === 0) return "☀️ Ясно"
+            if (code >= 1 && code <= 3) return "⛅ Облачно"
+            if (code >= 45 && code <= 48) return "🌫 Туман"
+            if (code >= 51 && code <= 67) return "🌧 Дождь"
+            if (code >= 71 && code <= 77) return "❄️ Снег"
+            if (code >= 95 && code <= 99) return "⛈ Гроза"
+            return "🌤 Переменная облачность"
+        }
+
+        async function getWeather(city) {
+            try {
+                // 1. Запрос к геокодингу
+                let geoResponse = await fetch(
+                    `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1&language=ru`
+                )
+                let geoData = await geoResponse.json()
+                
+                // 2. Проверка: город найден?
+                if (!geoData.results) {
+                    throw new Error("Город не найден")
+                }
+                
+                // 3. Извлекаем координаты
+                let lat = geoData.results[0].latitude
+                let lon = geoData.results[0].longitude
+                let name = geoData.results[0].name
+                
+                // 4. Запрос к погодному API
+                let weatherResponse = await fetch(
+                    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`
+                )
+                let weatherData = await weatherResponse.json()
+                
+                // 5. Возвращаем результат
+                return {
+                    city: name,
+                    temp: weatherData.current_weather.temperature,
+                    wind: weatherData.current_weather.windspeed,
+                    condition: getWeatherDescription(weatherData.current_weather.weathercode)
+                }
+                
+            } catch (error) {
+                // Любая ошибка выше → попадёт сюда
+                console.log("Ошибка:", error.message)
+                return null // Сигнализируем, что что-то пошло не так
+            }
+}
+    </script>
+</body>
+</html>
